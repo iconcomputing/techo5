@@ -1,0 +1,38 @@
+# Fork only (iconcomputing): the full echod test list from CONTRIBUTING.md, run by hand on a branch.
+name: fork-tests
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch to test
+        required: true
+        default: addon-weather-standin
+      pkgs:
+        description: packages (go list pattern)
+        required: true
+        default: ./...
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tags: ["", "dot", "dot,donut", "dot,cannoli", "dot,cannoli,brownie", "spot", "panel"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: echod/go.sum
+      - name: go test (${{ matrix.tags || 'show' }})
+        working-directory: echod
+        run: go test -tags "${{ matrix.tags }}" ${{ inputs.pkgs }} 2>&1 | tail -150
+        shell: bash -o pipefail {0}
+      - name: vet and gofmt
+        if: matrix.tags == ''
+        working-directory: echod
+        run: go vet ./... && test -z "$(gofmt -l .)"
