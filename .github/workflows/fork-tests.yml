@@ -30,8 +30,16 @@ jobs:
           cache-dependency-path: echod/go.sum
       - name: go test (${{ matrix.tags || 'show' }})
         working-directory: echod
-        run: go test -tags "${{ matrix.tags }}" ${{ inputs.pkgs }} 2>&1 | tail -150
-        shell: bash -o pipefail {0}
+        run: |
+          set +e
+          go test -tags "${{ matrix.tags }}" ${{ inputs.pkgs }} > out.txt 2>&1
+          rc=$?
+          grep -E "^(--- FAIL|FAIL|panic:|ok )" out.txt | grep -v "^ok " | head -80
+          echo "== failing test detail"
+          grep -E -B2 -A25 "^--- FAIL" out.txt | head -300
+          grep -E -A30 "^panic:|build failed|\[setup failed\]" out.txt | head -100
+          exit $rc
+        shell: bash
       - name: vet and gofmt
         if: matrix.tags == ''
         working-directory: echod
