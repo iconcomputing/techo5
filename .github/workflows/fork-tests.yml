@@ -40,7 +40,10 @@ jobs:
           grep -E -A30 "^panic:|build failed|\[setup failed\]" out.txt | head -100
           exit $rc
         shell: bash
-      - name: vet and gofmt
-        if: matrix.tags == ''
+      - name: vet (${{ matrix.tags || 'show' }}) and gofmt
+        if: always()
         working-directory: echod
-        run: go vet ./... && test -z "$(gofmt -l .)"
+        run: |
+          go vet -tags "${{ matrix.tags }}" ./...
+          GOOS=linux GOARCH=arm GOARM=7 go build -tags "${{ matrix.tags }}" ./...
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
